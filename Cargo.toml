@@ -1,0 +1,17 @@
+[package]
+name = "tauri-plugin-transitions"
+version = "0.1.0"
+authors = ["Arian Farid <arian.blank.farid@gmail.com>"]
+description = ""
+edition = "2024"
+rust-version = "1.85"
+exclude = ["/examples", "/dist-js", "/guest-js", "/node_modules"]
+links = "tauri-plugin-transitions"
+
+[dependencies]
+tauri = { version = "2.11.3" }
+serde = "1.0"
+thiserror = "2"
+
+[build-dependencies]
+tauri-plugin = { version = "2.6.3", features = ["build"] }
