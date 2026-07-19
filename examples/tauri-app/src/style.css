@@ -1,0 +1,115 @@
+:root {
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --text: #1c1c1e;
+  --muted: #8e8e93;
+  --accent: #007aff;
+  --hairline: rgba(0, 0, 0, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --text: #ffffff;
+    --muted: #8e8e93;
+    --accent: #0a84ff;
+    --hairline: rgba(255, 255, 255, 0.15);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font: 16px/1.4 -apple-system, system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.outlet {
+  height: 100%;
+}
+
+.page {
+  background: var(--bg);
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+  background: var(--surface);
+  border-bottom: 0.5px solid var(--hairline);
+}
+
+.bar h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.link {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 17px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.body {
+  flex: 1;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lede {
+  margin: 0;
+  color: var(--text);
+}
+
+.hint {
+  margin: auto 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+button.cta,
+button.ghost {
+  font-size: 17px;
+  font-weight: 500;
+  padding: 14px 18px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+button.cta {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+}
+
+button.ghost {
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
