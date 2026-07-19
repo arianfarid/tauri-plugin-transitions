@@ -1,4 +1,4 @@
-import { buildTransition, demote, type Direction } from './animations'
+import { buildTransition, cancelAll, demote, type Direction } from './animations'
 import { platformSync, warmPlatform, type Platform } from './platform'
 
 export interface PushOptions {
@@ -19,12 +19,11 @@ interface Drag {
   active: boolean
   anims: Animation[]
   duration: number
-  entering: HTMLElement | null
-  leaving: HTMLElement | null
 }
 
 const EDGE = 30
 const THRESHOLD = 12
+const DEFAULT_MAX_CACHED = 10
 
 function waitAll(anims: Animation[]): Promise<unknown> {
   return Promise.all(anims.map((a) => a.finished.catch(() => undefined)))
@@ -38,6 +37,7 @@ export class TransitionOutlet extends HTMLElement {
   private stack: Entry[] = []
   private animating = false
   private drag: Drag | null = null
+  private current: Animation[] = []
 
   connectedCallback(): void {
     const s = this.style
@@ -69,34 +69,49 @@ export class TransitionOutlet extends HTMLElement {
     return this.stack.length > 1
   }
 
+  private get maxCached(): number {
+    const attr = Number(this.getAttribute('max-cached-pages'))
+    return Number.isFinite(attr) && attr >= 2 ? attr : DEFAULT_MAX_CACHED
+  }
+
   private get swipeEnabled(): boolean {
     if (this.hasAttribute('no-swipe-back')) return false
     return this.platform === 'ios' && this.canGoBack
   }
 
   setRoot(el: HTMLElement, dispose?: () => void): void {
+    cancelAll(this.current)
+    if (this.drag) cancelAll(this.drag.anims)
+    this.current = []
+    this.drag = null
+    this.animating = false
     for (const entry of this.stack) entry.dispose?.()
     this.replaceChildren(el)
     el.style.position = 'absolute'
     el.style.inset = '0'
-    el.style.transform = 'none'
-    el.style.opacity = '1'
+    this.rest(el)
     this.stack = [{ el, dispose }]
   }
 
-  async push(el: HTMLElement, opts: PushOptions = {}): Promise<void> {
-    if (this.animating) return
+  async push(el: HTMLElement, opts: PushOptions = {}): Promise<boolean> {
+    if (this.animating) return false
     const leaving = this.top
     this.appendChild(el)
     this.animating = true
     const { animations } = buildTransition(el, leaving, opts.direction ?? 'forward', this.platform)
+    this.current = animations
     await waitAll(animations)
-    demote(el)
-    el.style.transform = 'none'
-    el.style.opacity = '1'
-    if (leaving) leaving.style.display = 'none'
+    cancelAll(animations)
+    this.current = []
+    this.rest(el)
+    if (leaving) {
+      this.rest(leaving)
+      leaving.style.display = 'none'
+    }
     this.stack.push({ el, dispose: opts.dispose })
+    this.trimCache()
     this.animating = false
+    return true
   }
 
   async pop(): Promise<boolean> {
@@ -106,8 +121,10 @@ export class TransitionOutlet extends HTMLElement {
     entering.el.style.display = ''
     this.animating = true
     const { animations } = buildTransition(entering.el, leaving.el, 'back', this.platform)
+    this.current = animations
     await waitAll(animations)
-    this.commitBack(entering, leaving)
+    this.current = []
+    this.commitBack(entering, leaving, animations)
     this.animating = false
     return true
   }
@@ -116,13 +133,33 @@ export class TransitionOutlet extends HTMLElement {
     return this.stack.length ? this.stack[this.stack.length - 1].el : null
   }
 
-  private commitBack(entering: Entry, leaving: Entry): void {
+  /** Cancel the transition, drop its held effect, then pin the page to its resting state. */
+  private rest(el: HTMLElement): void {
+    demote(el)
+    el.style.transform = 'none'
+    el.style.opacity = '1'
+  }
+
+  private commitBack(entering: Entry, leaving: Entry, anims: Animation[]): void {
+    cancelAll(anims)
     leaving.el.remove()
     leaving.dispose?.()
-    demote(entering.el)
-    entering.el.style.transform = 'none'
-    entering.el.style.opacity = '1'
+    this.rest(entering.el)
     this.stack.pop()
+    this.trimCache()
+  }
+
+  /** Detach pages beyond the cache window (without disposing, so their state survives); reattach those back in range. */
+  private trimCache(): void {
+    const start = Math.max(0, this.stack.length - this.maxCached)
+    this.stack.forEach((entry, i) => {
+      if (i < start) {
+        if (entry.el.parentNode === this) entry.el.remove()
+      } else if (entry.el.parentNode !== this) {
+        entry.el.style.display = 'none'
+        this.appendChild(entry.el)
+      }
+    })
   }
 
   private onDown = (e: PointerEvent): void => {
@@ -140,8 +177,6 @@ export class TransitionOutlet extends HTMLElement {
       active: false,
       anims: [],
       duration: 0,
-      entering: null,
-      leaving: null,
     }
   }
 
@@ -183,11 +218,11 @@ export class TransitionOutlet extends HTMLElement {
     const leaving = this.stack[this.stack.length - 1]
     const entering = this.stack[this.stack.length - 2]
     if (complete) {
-      this.commitBack(entering, leaving)
+      this.commitBack(entering, leaving, drag.anims)
     } else {
-      demote(leaving.el)
-      leaving.el.style.transform = 'none'
-      leaving.el.style.opacity = '1'
+      cancelAll(drag.anims)
+      this.rest(leaving.el)
+      this.rest(entering.el)
       entering.el.style.display = 'none'
     }
     this.animating = false
@@ -205,8 +240,6 @@ export class TransitionOutlet extends HTMLElement {
     drag.active = true
     drag.anims = animations
     drag.duration = duration
-    drag.entering = entering
-    drag.leaving = leaving
   }
 
   private settle(drag: Drag, target: 0 | 1): Promise<unknown> {

@@ -56,6 +56,11 @@ export function demote(el: HTMLElement): void {
   s.opacity = ''
 }
 
+/** Release finished animations so their `fill: both` effect stops shadowing inline styles. */
+export function cancelAll(anims: Animation[]): void {
+  for (const anim of anims) anim.cancel()
+}
+
 function run(el: HTMLElement, frames: Keyframe[], duration: number, easing: string, paused: boolean): Animation {
   const anim = el.animate(frames, { duration, easing, fill: 'both' })
   if (paused) {
