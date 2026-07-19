@@ -8,8 +8,8 @@ export default defineConfig({
   clearScreen: false,
   server: {
     host: host || false,
-    port: 1420,
+    port: 1430,
     strictPort: true,
-    hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
+    hmr: host ? { protocol: 'ws', host, port: 1431 } : undefined,
   },
 })
