@@ -1,6 +1,13 @@
 export { platform, platformSync, warmPlatform, type Platform } from './platform'
 export { buildTransition, demote, type Direction } from './animations'
-export { TransitionOutlet, defineTransitionOutlet, type PushOptions } from './outlet'
+export { supportsViewTransitions } from './view-transition'
+export {
+  TransitionOutlet,
+  defineTransitionOutlet,
+  type PushOptions,
+  type PopOptions,
+  type HeroPair,
+} from './outlet'
 
 import { defineTransitionOutlet } from './outlet'
 

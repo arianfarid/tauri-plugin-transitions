@@ -1,10 +1,24 @@
 import { buildTransition, cancelAll, demote, type Direction } from './animations'
 import { platformSync, warmPlatform, type Platform } from './platform'
+import { runViewTransition, supportsViewTransitions } from './view-transition'
+
+/** A source element in the current page and its destination in the incoming page; they morph into each other. */
+export interface HeroPair {
+  from: HTMLElement
+  to: HTMLElement
+}
 
 export interface PushOptions {
   dispose?: () => void
   direction?: Direction
+  hero?: HeroPair
 }
+
+export interface PopOptions {
+  hero?: HeroPair
+}
+
+let heroSeq = 0
 
 interface Entry {
   el: HTMLElement
@@ -95,6 +109,7 @@ export class TransitionOutlet extends HTMLElement {
 
   async push(el: HTMLElement, opts: PushOptions = {}): Promise<boolean> {
     if (this.animating) return false
+    if (opts.hero && supportsViewTransitions()) return this.heroPush(el, opts, opts.hero)
     const leaving = this.top
     this.appendChild(el)
     this.animating = true
@@ -114,8 +129,9 @@ export class TransitionOutlet extends HTMLElement {
     return true
   }
 
-  async pop(): Promise<boolean> {
+  async pop(opts: PopOptions = {}): Promise<boolean> {
     if (this.animating || !this.canGoBack) return false
+    if (opts.hero && supportsViewTransitions()) return this.heroPop(opts.hero)
     const leaving = this.stack[this.stack.length - 1]
     const entering = this.stack[this.stack.length - 2]
     entering.el.style.display = ''
@@ -131,6 +147,50 @@ export class TransitionOutlet extends HTMLElement {
 
   private get top(): HTMLElement | null {
     return this.stack.length ? this.stack[this.stack.length - 1].el : null
+  }
+
+  /** Push with a shared-element morph: `from` (current page) grows into `to` (incoming page). */
+  private async heroPush(el: HTMLElement, opts: PushOptions, hero: HeroPair): Promise<boolean> {
+    const leaving = this.top
+    this.animating = true
+    const name = `hero-${heroSeq++}`
+    hero.from.style.viewTransitionName = name
+    await runViewTransition(() => {
+      this.appendChild(el)
+      el.style.position = 'absolute'
+      el.style.inset = '0'
+      hero.to.style.viewTransitionName = name
+      if (leaving) leaving.style.display = 'none'
+    })
+    hero.from.style.viewTransitionName = ''
+    hero.to.style.viewTransitionName = ''
+    this.stack.push({ el, dispose: opts.dispose })
+    this.trimCache()
+    this.animating = false
+    return true
+  }
+
+  /** Pop with a shared-element morph back onto the previous page. */
+  private async heroPop(hero: HeroPair): Promise<boolean> {
+    const leaving = this.stack[this.stack.length - 1]
+    const entering = this.stack[this.stack.length - 2]
+    this.animating = true
+    const name = `hero-${heroSeq++}`
+    hero.from.style.viewTransitionName = name
+    await runViewTransition(() => {
+      entering.el.style.display = ''
+      hero.to.style.viewTransitionName = name
+      leaving.el.style.display = 'none'
+    })
+    hero.from.style.viewTransitionName = ''
+    hero.to.style.viewTransitionName = ''
+    leaving.el.remove()
+    leaving.dispose?.()
+    this.rest(entering.el)
+    this.stack.pop()
+    this.trimCache()
+    this.animating = false
+    return true
   }
 
   /** Cancel the transition, drop its held effect, then pin the page to its resting state. */
